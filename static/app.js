@@ -1,6 +1,9 @@
 /**
  * WhiskyAnalytics frontend
  * Interactive flavour radar + nearest-neighbour matching
+ *
+ * - Click anywhere on an axis of the radar to set that flavour level (1–5)
+ * - Selected “top” match is overlaid on the same radar for visual comparison
  */
 
 const FLAVOR_LABELS = {
@@ -30,6 +33,8 @@ let radarChart = null;
 let modalRadar = null;
 let allWhiskies = [];
 let currentModalWhisky = null;
+/** Currently overlaid comparison whisky (from nearest results or browse) */
+let overlayWhisky = null;
 
 document.addEventListener("DOMContentLoaded", async () => {
   FLAVOR_ORDER.forEach((f) => (profile[f] = 3));
@@ -42,6 +47,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 function bindEvents() {
   document.getElementById("btn-find").addEventListener("click", findNearest);
   document.getElementById("btn-reset").addEventListener("click", resetProfile);
+  document.getElementById("btn-clear-overlay").addEventListener("click", clearOverlay);
   document.getElementById("search-input").addEventListener("input", (e) => {
     renderWhiskyList(e.target.value.trim());
   });
@@ -121,25 +127,33 @@ function resetProfile() {
 }
 
 function initRadar() {
-  const ctx = document.getElementById("radar-chart").getContext("2d");
+  const canvas = document.getElementById("radar-chart");
+  const ctx = canvas.getContext("2d");
   radarChart = new Chart(ctx, {
     type: "radar",
     data: {
       labels: FLAVOR_ORDER.map((f) => FLAVOR_LABELS[f]),
-      datasets: [{
-        label: "Your profile",
-        data: FLAVOR_ORDER.map((f) => profile[f]),
-        backgroundColor: "rgba(180, 83, 9, 0.25)",
-        borderColor: "rgba(180, 83, 9, 0.9)",
-        borderWidth: 2,
-        pointBackgroundColor: "rgba(180, 83, 9, 1)",
-        pointRadius: 4,
-        pointHoverRadius: 6,
-      }],
+      datasets: [
+        {
+          label: "Your profile",
+          data: FLAVOR_ORDER.map((f) => profile[f]),
+          backgroundColor: "rgba(180, 83, 9, 0.25)",
+          borderColor: "rgba(180, 83, 9, 0.9)",
+          borderWidth: 2,
+          pointBackgroundColor: "rgba(180, 83, 9, 1)",
+          pointRadius: 5,
+          pointHoverRadius: 7,
+          pointHitRadius: 12,
+        },
+      ],
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      interaction: {
+        mode: "nearest",
+        intersect: false,
+      },
       scales: {
         r: {
           min: 0,
@@ -151,17 +165,145 @@ function initRadar() {
         },
       },
       plugins: {
-        legend: { display: false },
-        tooltip: { callbacks: { label: (ctx) => `${ctx.label}: ${ctx.raw}` } },
+        legend: {
+          display: true,
+          position: "bottom",
+          labels: { boxWidth: 12, font: { size: 11 } },
+        },
+        tooltip: {
+          callbacks: {
+            label: (ctx) => `${ctx.dataset.label}: ${ctx.raw}`,
+          },
+        },
       },
+      onClick: (evt) => handleRadarClick(evt),
     },
   });
 }
 
+/**
+ * Convert a click on the radar into a flavour value (1–5) on the nearest axis.
+ * Uses the chart’s radial scale geometry so the mapping is accurate.
+ */
+function handleRadarClick(evt) {
+  if (!radarChart) return;
+
+  const chart = radarChart;
+  const meta = chart.getDatasetMeta(0);
+  if (!meta || !meta.data.length) return;
+
+  const scale = chart.scales.r;
+  const centerX = scale.xCenter;
+  const centerY = scale.yCenter;
+  const { x, y } = evt;
+
+  // Vector from centre to click
+  const dx = x - centerX;
+  const dy = y - centerY;
+  const dist = Math.sqrt(dx * dx + dy * dy);
+
+  // Ignore clicks very close to the centre (ambiguous)
+  if (dist < 8) return;
+
+  // Angle of the click (Chart.js radar starts at top and goes clockwise)
+  // atan2(dy, dx) gives mathematical angle; we convert to chart’s polar angle
+  let angle = Math.atan2(dy, dx); // -π … π, 0 = east
+  // Chart.js radar: index 0 is at the top (−π/2)
+  angle = (angle + Math.PI / 2 + 2 * Math.PI) % (2 * Math.PI);
+
+  const n = FLAVOR_ORDER.length;
+  const slice = (2 * Math.PI) / n;
+  // Nearest axis index
+  let idx = Math.round(angle / slice) % n;
+  if (idx < 0) idx += n;
+
+  // Map radial distance → value 0…5
+  // drawingArea is the radius that corresponds to the max scale value (5)
+  const maxRadius = scale.drawingArea;
+  let value = (dist / maxRadius) * 5;
+  // Snap to nearest integer 1–5
+  value = Math.round(Math.min(5, Math.max(1, value)));
+
+  const flavor = FLAVOR_ORDER[idx];
+  setProfileValue(flavor, value);
+}
+
+function setProfileValue(flavor, value) {
+  profile[flavor] = value;
+  const slider = document.querySelector(`input[type="range"][data-flavor="${flavor}"]`);
+  if (slider) {
+    slider.value = value;
+    const valSpan = slider.nextElementSibling?.querySelector(".val");
+    if (valSpan) valSpan.textContent = value;
+  }
+  // Ensure the flavour is selected when the user explicitly sets it
+  const cb = document.querySelector(`input[type="checkbox"][data-flavor="${flavor}"]`);
+  if (cb && !cb.checked) {
+    cb.checked = true;
+    selected.add(flavor);
+    slider.disabled = false;
+    slider.classList.remove("opacity-40");
+  }
+  updateRadar();
+}
+
 function updateRadar() {
   if (!radarChart) return;
+
+  // Dataset 0 – always the user’s profile
   radarChart.data.datasets[0].data = FLAVOR_ORDER.map((f) => profile[f]);
+
+  // Dataset 1 – optional overlay of a selected whisky
+  if (overlayWhisky) {
+    const overlayData = FLAVOR_ORDER.map((f) => overlayWhisky.flavors[f] ?? 0);
+    if (radarChart.data.datasets.length < 2) {
+      radarChart.data.datasets.push({
+        label: overlayWhisky.NAME,
+        data: overlayData,
+        backgroundColor: "rgba(5, 150, 105, 0.15)",
+        borderColor: "rgba(5, 150, 105, 0.85)",
+        borderWidth: 2,
+        borderDash: [4, 3],
+        pointBackgroundColor: "rgba(5, 150, 105, 1)",
+        pointRadius: 4,
+        pointHoverRadius: 6,
+        pointHitRadius: 10,
+      });
+    } else {
+      radarChart.data.datasets[1].label = overlayWhisky.NAME;
+      radarChart.data.datasets[1].data = overlayData;
+    }
+  } else if (radarChart.data.datasets.length > 1) {
+    radarChart.data.datasets.splice(1);
+  }
+
   radarChart.update("none");
+  updateOverlayUI();
+}
+
+function setOverlay(whisky) {
+  overlayWhisky = whisky;
+  updateRadar();
+}
+
+function clearOverlay() {
+  overlayWhisky = null;
+  updateRadar();
+}
+
+function updateOverlayUI() {
+  const banner = document.getElementById("overlay-banner");
+  const nameEl = document.getElementById("overlay-name");
+  const clearBtn = document.getElementById("btn-clear-overlay");
+  if (!banner) return;
+  if (overlayWhisky) {
+    banner.classList.remove("hidden");
+    nameEl.textContent = overlayWhisky.NAME;
+    clearBtn.classList.remove("hidden");
+  } else {
+    banner.classList.add("hidden");
+    clearBtn.classList.add("hidden");
+  }
 }
 
 async function loadWhiskies() {
@@ -216,7 +358,9 @@ async function findNearest() {
     return;
   }
   const body = { profile: {}, selected: selectedList, top_k: 5 };
-  selectedList.forEach((f) => { body.profile[f] = profile[f]; });
+  selectedList.forEach((f) => {
+    body.profile[f] = profile[f];
+  });
   const btn = document.getElementById("btn-find");
   btn.disabled = true;
   btn.textContent = "Searching…";
@@ -232,6 +376,10 @@ async function findNearest() {
     }
     const results = await res.json();
     renderNearest(results);
+    // Automatically overlay the #1 match
+    if (results.length) {
+      setOverlay(results[0]);
+    }
   } catch (err) {
     console.error(err);
     document.getElementById("nearest-results").innerHTML =
@@ -267,7 +415,12 @@ function renderNearest(results) {
     )
     .join("");
   container.querySelectorAll("[data-id]").forEach((el) => {
-    el.addEventListener("click", () => openModal(Number(el.dataset.id)));
+    el.addEventListener("click", () => {
+      const id = Number(el.dataset.id);
+      const w = results.find((r) => r.id === id) || allWhiskies.find((x) => x.id === id);
+      if (w) setOverlay(w);
+      openModal(id);
+    });
   });
 }
 
@@ -281,7 +434,8 @@ async function openModal(id) {
   document.getElementById("modal-name").textContent = w.NAME;
   document.getElementById("modal-distillery").textContent = w.DISTILLERY || "—";
   document.getElementById("modal-abv").textContent = w.ALCOHOL != null ? w.ALCOHOL + "%" : "—";
-  document.getElementById("modal-age").textContent = w.AGE != null ? (w.AGE === 0 ? "NAS" : w.AGE + " yr") : "—";
+  document.getElementById("modal-age").textContent =
+    w.AGE != null ? (w.AGE === 0 ? "NAS" : w.AGE + " yr") : "—";
   document.getElementById("modal-price").textContent = w.PRICE != null ? "£" + w.PRICE : "—";
   document.getElementById("modal-score").textContent = w.SCORE != null ? w.SCORE : "—";
   const whiskyQ = encodeURIComponent(w.NAME + " whisky");
@@ -294,15 +448,17 @@ async function openModal(id) {
     type: "radar",
     data: {
       labels: FLAVOR_ORDER.map((f) => FLAVOR_LABELS[f]),
-      datasets: [{
-        label: w.NAME,
-        data: FLAVOR_ORDER.map((f) => w.flavors[f] ?? 0),
-        backgroundColor: "rgba(5, 150, 105, 0.2)",
-        borderColor: "rgba(5, 150, 105, 0.9)",
-        borderWidth: 2,
-        pointBackgroundColor: "rgba(5, 150, 105, 1)",
-        pointRadius: 3,
-      }],
+      datasets: [
+        {
+          label: w.NAME,
+          data: FLAVOR_ORDER.map((f) => w.flavors[f] ?? 0),
+          backgroundColor: "rgba(5, 150, 105, 0.2)",
+          borderColor: "rgba(5, 150, 105, 0.9)",
+          borderWidth: 2,
+          pointBackgroundColor: "rgba(5, 150, 105, 1)",
+          pointRadius: 3,
+        },
+      ],
     },
     options: {
       responsive: true,

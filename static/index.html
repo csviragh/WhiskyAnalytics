@@ -28,6 +28,10 @@
       cursor: pointer;
       border: 2px solid #fff;
     }
+    /* Make the radar canvas feel interactive */
+    #radar-chart {
+      cursor: crosshair;
+    }
   </style>
 </head>
 <body class="bg-amber-50 text-stone-800 min-h-screen">
@@ -48,15 +52,30 @@
       <div class="bg-white rounded-xl shadow-md border border-amber-100 p-5">
         <div class="flex items-center justify-between mb-3">
           <h2 class="font-semibold text-lg text-amber-900">Your Flavour Profile</h2>
-          <button id="btn-reset" class="text-xs px-2 py-1 rounded bg-stone-100 hover:bg-stone-200 text-stone-600">
-            Reset to 3
-          </button>
+          <div class="flex items-center gap-2">
+            <button id="btn-clear-overlay"
+              class="hidden text-xs px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200">
+              Clear overlay
+            </button>
+            <button id="btn-reset" class="text-xs px-2 py-1 rounded bg-stone-100 hover:bg-stone-200 text-stone-600">
+              Reset to 3
+            </button>
+          </div>
         </div>
+
+        <!-- Overlay status banner -->
+        <div id="overlay-banner"
+          class="hidden mb-2 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-sm text-emerald-900 flex items-center gap-2">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
+          Comparing with <strong id="overlay-name" class="truncate"></strong>
+        </div>
+
         <div class="relative" style="height: 320px;">
           <canvas id="radar-chart"></canvas>
         </div>
         <p class="text-xs text-stone-500 mt-2 text-center">
-          Adjust values with the sliders below. Un-check a flavour to ignore it when matching.
+          Click on the radar (near an axis) to set that flavour level (1–5).
+          Sliders below remain available for precise control. Un-check a flavour to ignore it when matching.
         </p>
       </div>
 
@@ -76,7 +95,7 @@
       <div class="bg-white rounded-xl shadow-md border border-amber-100 p-5">
         <h2 class="font-semibold text-lg text-amber-900 mb-3">Closest Matches</h2>
         <div id="nearest-results" class="space-y-3">
-          <p class="text-stone-500 text-sm">Set a profile and click “Find 5 Closest Whiskies”.</p>
+          <p class="text-stone-500 text-sm">Set a profile and click “Find 5 Closest Whiskies”. The #1 match is automatically overlaid on the radar.</p>
         </div>
       </div>
 
