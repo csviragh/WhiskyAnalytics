@@ -9,9 +9,17 @@ npm install
 npm start
 ```
 
-Open http://127.0.0.1:5173
+Open http://127.0.0.1:5173/WhiskyAnalytics/
 
-`npm run build` writes a static site to `dist/`. `npm run preview` serves that build at http://127.0.0.1:4173.
+The dev server uses the same `/WhiskyAnalytics/` base as the published site, so asset paths match production. `npm run build` writes the static site to `dist/`. `npm run preview` serves that build at http://127.0.0.1:4173/WhiskyAnalytics/.
+
+## GitHub Pages
+
+The live site is https://csviragh.github.io/WhiskyAnalytics/
+
+`.github/workflows/pages.yml` builds the app and deploys it on pushes to `main`, and also on pushes to `cursor/cellar-dashboard-c0c9` when the repository allows a deploy from that branch.
+
+A repo admin turns this on once: **Settings → Pages → GitHub Actions** (Build and deployment → Source → GitHub Actions). The URL goes live after that setting is on and the workflow has run from `main`.
 
 ## What’s on the page
 
@@ -36,6 +44,7 @@ Normalized price is shown on the profile. It is not used for similarity, the sco
 
 ```
 index.html
+.github/workflows/pages.yml
 src/main.js
 src/profile.js
 src/score.js
