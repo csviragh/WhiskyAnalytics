@@ -261,7 +261,8 @@ p { margin: 0 0 10px; }
 
 .ring { fill: none; stroke: rgba(244, 231, 212, 0.2); stroke-width: 1.4; }
 .spoke { stroke: rgba(244, 231, 212, 0.28); stroke-width: 1.5; pointer-events: none; }
-.spoke.hot { stroke: #f6e7c8; stroke-width: 3.5; }
+.spoke.ignored { stroke: rgba(244, 231, 212, 0.1); stroke-dasharray: 3 8; }
+.spoke.hot { stroke: #f6e7c8; stroke-width: 3.5; stroke-dasharray: none; }
 .poly-bottle { fill: rgba(230, 162, 60, 0.42); stroke: #f2c57a; stroke-width: 4; pointer-events: none; }
 .poly-target { fill: none; stroke: #e07a3d; stroke-width: 4; stroke-dasharray: 8 6; pointer-events: none; }
 .sector { fill: rgba(255, 248, 235, 0.015); cursor: crosshair; }
@@ -272,10 +273,22 @@ p { margin: 0 0 10px; }
   fill: #f6eadc;
   font-size: 22px;
   font-family: Outfit, sans-serif;
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: pointer;
   paint-order: stroke;
   stroke: #140e0a;
   stroke-width: 5px;
+}
+.axis-label.ignored { fill: rgba(246, 234, 220, 0.38); }
+.any-mark { cursor: pointer; }
+.any-mark.hidden { visibility: hidden; pointer-events: none; }
+.any-plate { fill: rgba(16, 12, 9, 0.82); stroke: rgba(224, 161, 90, 0.55); stroke-width: 1.5; }
+.any-word {
+  fill: #f3d7b0;
+  font-size: 22px;
+  font-family: Outfit, sans-serif;
+  font-weight: 600;
+  pointer-events: none;
 }
 .ring-label { fill: #d9c4a8; font-size: 14px; font-family: Outfit, sans-serif; pointer-events: none; }
 
@@ -338,9 +351,35 @@ p { margin: 0 0 10px; }
   border-radius: 8px;
   padding: 4px 8px;
 }
-.g-name { grid-area: name; font-size: 12px; white-space: nowrap; }
+.g-name {
+  grid-area: name;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12px;
+}
+.g-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .g-bottle { grid-area: bottle; color: var(--amber); font-variant-numeric: tabular-nums; font-weight: 600; }
 .gauge input { grid-area: field; width: 100%; padding: 3px 4px; }
+.g-clear {
+  flex: none;
+  min-width: 28px;
+  padding: 0 5px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--foam-dim);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.gauge.off input { border-style: dashed; color: var(--foam-dim); }
+.gauge.off .g-clear {
+  color: #f6e7c8;
+  border-color: var(--copper-bright);
+  background: rgba(201, 132, 63, 0.28);
+}
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
 .chip-label {

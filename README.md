@@ -25,7 +25,7 @@ A repo admin turns this on once: **Settings → Pages → GitHub Actions** (Buil
 
 Four tabs:
 
-1. **Profile.** Pick a whisky and read its spider chart across 16 flavor axes. Click or drag a spoke, or edit the target fields, to describe a target profile. The five closest bottles update as the target changes. Distance is Euclidean and uses only the flavor axes. Choosing a match loads that bottle onto the chart and leaves the target in place.
+1. **Profile.** Pick a whisky and read its spider chart across 16 flavor axes. Click or drag a spoke, or edit the target fields, to describe a target profile. The five closest bottles update as the target changes. Distance is Euclidean and uses only the flavor axes that are still on. Clear an axis with its × control, or click its target point, and that flavor becomes “any”: it drops out of the distance. All 16 start on. Choosing a match loads that bottle onto the chart and leaves the target in place.
 2. **Score.** Choose any of the 16 flavors, plus alcohol, price, and age. Each selected attribute is drawn against score in its own panel. Hover or click a point for the bottle’s name.
 3. **Distribution.** Histograms for price, alcohol, and each flavor. Flavor charts keep every score from 1 to 5, including empty scores.
 4. **Maturation.** Short notes on cask types. A barrel opens the whiskies in this collection whose names match that story, plus the sheet’s scores. This is background, not a claim that a score proves a cask.

@@ -14,6 +14,7 @@ export const state = {
   tab: 'profile',
   selected: 0,
   target: FLAVORS.map(() => 3),
+  targetOn: FLAVORS.map(() => true),
   scoreAttrs: ['Peaty'],
   distAttr: 'Price',
   barrel: 'ex-bourbon',
@@ -63,14 +64,38 @@ export function openWhisky(index) {
 
 export function setTargetAxis(index, raw) {
   const value = clampTarget(raw);
+  const turnedOn = !state.targetOn[index];
+  if (state.target[index] === value && !turnedOn) return false;
+  state.target[index] = value;
+  state.targetOn[index] = true;
+  notify('target');
+  return true;
+}
+
+/** Keep a number for an axis that is off. It does not affect the match. */
+export function setParkedTarget(index, raw) {
+  const value = clampTarget(raw);
   if (state.target[index] === value) return false;
   state.target[index] = value;
   notify('target');
   return true;
 }
 
+export function clearTargetAxis(index) {
+  if (!state.targetOn[index]) return false;
+  state.targetOn[index] = false;
+  notify('target');
+  return true;
+}
+
+export function toggleTargetAxis(index) {
+  state.targetOn[index] = !state.targetOn[index];
+  notify('target');
+}
+
 export function setTargetAll(values) {
   state.target = values.map((value) => clampTarget(value));
+  state.targetOn = values.map(() => true);
   notify('target');
 }
 

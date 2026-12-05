@@ -2,24 +2,40 @@ import { FLAVORS, whiskies } from './data.js';
 import { esc, fmt, fmtDelta, fmtDist, fmtFixed } from './format.js';
 import { closestWhiskies, flavorDeltas } from './match.js';
 import { applyRadar, mainRadarSvg, miniRadarSvg, valueOnAxis } from './radar.js';
-import { selectWhisky, setTargetAll, setTargetAxis, state } from './state.js';
+import { clearTargetAxis, selectWhisky, setParkedTarget, setTargetAll, setTargetAxis, toggleTargetAxis, state } from './state.js';
+
+function axisOn(index) {
+  return state.targetOn[index] !== false;
+}
 
 function gaugesHtml(bottle, target) {
-  return FLAVORS.map(
-    (name, index) => `
-      <label class="gauge">
-        <span class="g-name">${esc(name)}</span>
+  return FLAVORS.map((name, index) => {
+    const on = axisOn(index);
+    return `
+      <div class="gauge${on ? '' : ' off'}" data-gauge="${index}">
+        <span class="g-name"><span class="g-name-text">${esc(name)}</span><button type="button" class="g-clear" data-clear-axis="${index}" aria-pressed="${on ? 'false' : 'true'}" aria-label="${on ? `Ignore ${esc(name)}` : `Count ${esc(name)} again`}">${on ? '×' : 'any'}</button></span>
         <span class="g-bottle" id="bottle-axis-${index}">${fmt(bottle[index])}</span>
         <input id="gauge-${index}" data-axis="${index}" type="number" min="1" max="5" step="0.1" inputmode="decimal" value="${target[index].toFixed(1)}" aria-label="${esc(name)} target" />
-      </label>`,
-  ).join('');
+      </div>`;
+  }).join('');
+}
+
+function matchNote() {
+  const ignored = FLAVORS.filter((_, index) => !axisOn(index));
+  if (ignored.length === 0) {
+    return 'Euclidean distance on all 16 flavor axes. Price, alcohol, score, and age are not used.';
+  }
+  if (ignored.length === FLAVORS.length) {
+    return 'Every flavor is any, so flavor does not narrow the list. Names are alphabetical.';
+  }
+  return `Euclidean distance on ${FLAVORS.length - ignored.length} flavor axes. Any: ${ignored.join(', ')}. Those flavors do not pull the list.`;
 }
 
 function matchesHtml() {
-  const rows = closestWhiskies(whiskies, state.target, 5);
+  const rows = closestWhiskies(whiskies, state.target, 5, state.targetOn);
   return rows
     .map((row, rank) => {
-      const deltas = flavorDeltas(row.whisky.flavors, state.target, FLAVORS, 4);
+      const deltas = flavorDeltas(row.whisky.flavors, state.target, FLAVORS, 4, state.targetOn);
       const showing = row.index === state.selected;
       const deltaHtml = deltas.length
         ? deltas
@@ -28,7 +44,7 @@ function matchesHtml() {
                 `<li>${esc(delta.name)} ${fmt(delta.bottle)} vs ${fmt(delta.target)} (${fmtDelta(delta.delta)})</li>`,
             )
             .join('')
-        : '<li>Same flavor vector as your target.</li>';
+        : '<li>Same on the axes that count.</li>';
       return `
         <article class="match${showing ? ' showing' : ''}" data-distance="${row.distance.toFixed(4)}" data-name="${esc(row.whisky.name)}">
           <header>
@@ -38,7 +54,7 @@ function matchesHtml() {
           </header>
           <p class="match-meta">Score ${fmt(row.whisky.score)} · Price ${fmt(row.whisky.price)}</p>
           <div class="match-body">
-            ${miniRadarSvg(row.whisky.flavors, state.target)}
+            ${miniRadarSvg(row.whisky.flavors, state.target, state.targetOn)}
             <ul>${deltaHtml}</ul>
           </div>
           <button type="button" data-pick="${row.index}" ${showing ? 'disabled' : ''}>${showing ? 'On the chart' : 'Show this whisky'}</button>
@@ -84,11 +100,12 @@ export function profileView() {
             <button type="button" id="btn-copy">Set target from this bottle</button>
             <button type="button" id="btn-reset">Reset target to 3</button>
           </div>
-          <p id="drag-readout" class="quiet">Click or drag a spoke. The target starts at 3 on every axis. Matching uses those 16 numbers only.</p>
+          <p id="drag-readout" class="quiet">Click or drag a spoke. The target starts at 3 on every axis. Click that point again, or ×, to ignore a flavor. Any means that axis does not affect the match.</p>
           <div class="radar-slot">
           ${mainRadarSvg({
             bottle: whisky.flavors,
             target: state.target,
+            active: state.targetOn,
             flavors: FLAVORS,
             name: esc(whisky.name),
           })}
@@ -96,11 +113,11 @@ export function profileView() {
         </section>
         <aside class="matches col" aria-label="Closest whiskies">
           <h2>Closest five</h2>
-          <p class="quiet">Euclidean distance on the 16 flavor axes. Price, alcohol, score, and age are not used.</p>
+          <p class="quiet" id="match-note">${matchNote()}</p>
           <div id="match-list">${matchesHtml()}</div>
         </aside>
         <div class="gauges" id="gauges">
-          <p class="gauge-note">Amber number is the bottle. The field is your target.</p>
+          <p class="gauge-note">Amber number is the bottle. The field is your target. × sets that flavor to any.</p>
           ${gaugesHtml(whisky.flavors, state.target)}
         </div>
       </div>
@@ -114,6 +131,15 @@ function renderMatches() {
 
 function syncGauges() {
   state.target.forEach((value, index) => {
+    const gauge = document.querySelector(`[data-gauge="${index}"]`);
+    const on = axisOn(index);
+    if (gauge) gauge.classList.toggle('off', !on);
+    const button = gauge?.querySelector('.g-clear');
+    if (button) {
+      button.textContent = on ? '×' : 'any';
+      button.setAttribute('aria-pressed', on ? 'false' : 'true');
+      button.setAttribute('aria-label', on ? `Ignore ${FLAVORS[index]}` : `Count ${FLAVORS[index]} again`);
+    }
     const input = document.getElementById(`gauge-${index}`);
     if (!input || document.activeElement === input) return;
     const text = value.toFixed(1);
@@ -121,12 +147,18 @@ function syncGauges() {
   });
 }
 
+function syncMatchNote() {
+  const note = document.getElementById('match-note');
+  if (note) note.textContent = matchNote();
+}
+
 export function updateTargetView() {
   const svg = document.getElementById('radar');
   if (!svg) return;
   const whisky = whiskies[state.selected];
-  applyRadar(svg, { bottle: whisky.flavors, target: state.target });
+  applyRadar(svg, { bottle: whisky.flavors, target: state.target, active: state.targetOn });
   syncGauges();
+  syncMatchNote();
   renderMatches();
 }
 
@@ -155,10 +187,10 @@ export function updateSelectionView() {
   });
   const svg = document.getElementById('radar');
   if (svg) {
-    applyRadar(svg, { bottle: whisky.flavors, target: state.target });
+    applyRadar(svg, { bottle: whisky.flavors, target: state.target, active: state.targetOn });
     svg.setAttribute(
       'aria-label',
-      `Flavor spider for ${whisky.name}. Filled shape is the bottle. Dashed line is your target. Click or drag a spoke to change the target.`,
+      `Flavor spider for ${whisky.name}. Filled shape is the bottle. Dashed line is your target. Click or drag a spoke to set a target. Click the target point, or the flavor name, to ignore that axis.`,
     );
   }
   renderMatches();
@@ -199,12 +231,20 @@ export function bindProfile() {
 
   document.getElementById('btn-reset').addEventListener('click', () => {
     setTargetAll(FLAVORS.map(() => 3));
-    if (readout) readout.textContent = 'Target reset to 3 on every axis.';
+    if (readout) readout.textContent = 'Target reset to 3 on every axis. All 16 count.';
   });
 
   document.getElementById('btn-copy').addEventListener('click', () => {
     setTargetAll(whiskies[state.selected].flavors);
-    if (readout) readout.textContent = `Target copied from ${whiskies[state.selected].name}. The bottle on the chart stays as it is until you pick another.`;
+    if (readout) readout.textContent = `Target copied from ${whiskies[state.selected].name}. All 16 axes count. The bottle on the chart stays as it is until you pick another.`;
+  });
+
+  gauges.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-clear-axis]');
+    if (!button) return;
+    const index = Number(button.dataset.clearAxis);
+    toggleTargetAxis(index);
+    setAxisReadout(index);
   });
 
   gauges.addEventListener('input', (event) => {
@@ -213,32 +253,57 @@ export function bindProfile() {
     if (input.value === '' || input.value === '.' || input.value === '-') return;
     const number = Number(input.value);
     if (!Number.isFinite(number)) return;
-    setTargetAxis(Number(input.dataset.axis), number);
+    const index = Number(input.dataset.axis);
+    if (axisOn(index)) setTargetAxis(index, number);
+    else setParkedTarget(index, number);
   });
 
   gauges.addEventListener('change', (event) => {
     const input = event.target.closest('input[data-axis]');
     if (!input) return;
     const index = Number(input.dataset.axis);
-    if (input.value === '') setTargetAxis(index, 1);
+    if (input.value === '') {
+      if (axisOn(index)) setTargetAxis(index, 1);
+      else setParkedTarget(index, 1);
+    }
     input.value = state.target[index].toFixed(1);
   });
 
-  function setDragReadout(index) {
+  function setAxisReadout(index) {
     if (!readout || index == null) return;
+    if (!axisOn(index)) {
+      readout.textContent = `${FLAVORS[index]} is any. That flavor does not affect the five closest bottles.`;
+      return;
+    }
     readout.textContent = `${FLAVORS[index]} target ${state.target[index].toFixed(1)}.`;
   }
 
   svg.addEventListener('pointerdown', (event) => {
+    const clear = event.target.closest('[data-clear-axis]');
+    if (clear) {
+      const index = Number(clear.dataset.clearAxis);
+      toggleTargetAxis(index);
+      setAxisReadout(index);
+      event.preventDefault();
+      return;
+    }
     const handle = event.target.closest('[data-handle]');
     const sector = event.target.closest('[data-sector]');
     const index = handle ? Number(handle.dataset.handle) : sector ? Number(sector.dataset.sector) : null;
     if (index == null) return;
-    drag = index;
+    drag = {
+      index,
+      x: event.clientX,
+      y: event.clientY,
+      moved: !handle,
+      fromHandle: Boolean(handle),
+    };
     svg.classList.add('dragging');
     svg.setPointerCapture(event.pointerId);
-    setTargetAxis(index, valueOnAxis(svg, event.clientX, event.clientY, index));
-    setDragReadout(index);
+    if (!handle) {
+      setTargetAxis(index, valueOnAxis(svg, event.clientX, event.clientY, index));
+      setAxisReadout(index);
+    }
     svg.querySelectorAll('.spoke').forEach((line) => {
       line.classList.toggle('hot', Number(line.dataset.spoke) === index);
     });
@@ -246,16 +311,25 @@ export function bindProfile() {
   });
 
   svg.addEventListener('pointermove', (event) => {
-    if (drag == null) return;
-    setTargetAxis(drag, valueOnAxis(svg, event.clientX, event.clientY, drag));
-    setDragReadout(drag);
+    if (!drag) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (!drag.moved && dx * dx + dy * dy < 25) return;
+    drag.moved = true;
+    setTargetAxis(drag.index, valueOnAxis(svg, event.clientX, event.clientY, drag.index));
+    setAxisReadout(drag.index);
   });
 
   function endDrag() {
-    if (drag == null) return;
+    if (!drag) return;
+    const finished = drag;
     drag = null;
     svg.classList.remove('dragging');
     svg.querySelectorAll('.spoke').forEach((line) => line.classList.remove('hot'));
+    if (finished.fromHandle && !finished.moved) {
+      clearTargetAxis(finished.index);
+      setAxisReadout(finished.index);
+    }
   }
 
   svg.addEventListener('pointerup', endDrag);
@@ -265,5 +339,6 @@ export function bindProfile() {
   if (svgEl) {
     svgEl.dataset.bottle = whiskies[state.selected].flavors.join(',');
     svgEl.dataset.target = state.target.map((value) => value.toFixed(1)).join(',');
+    svgEl.dataset.active = state.targetOn.map((on) => (on ? '1' : '0')).join(',');
   }
 }
