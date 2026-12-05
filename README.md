@@ -1,93 +1,54 @@
 # WhiskyAnalytics
 
-Interactive application for exploring whisky flavour profiles with spider (radar) diagrams and nearest-neighbour matching.
+A static, single-page cellar dashboard for 132 whiskies. The earlier FastAPI app, its radar overlay, and the API have been removed. There is no backend. Tasting data is bundled in the page.
 
-## Features
-
-- **Radar / spider charts** of 16 flavour attributes (Sulphuric, Woody, Smoky, Spicy, Herbal, Winey, Nutty, Malty, Caramel, Floral, Grassy, Astringent, Leather, Fruity, Honey, Peaty).
-- **Editable profile**: set each flavour intensity from 1–5 via sliders; the radar updates live.
-- **Selective matching**: un-check any flavour to ignore it when searching for similar whiskies.
-- **Nearest-neighbour engine**: Euclidean distance over the selected dimensions returns the 5 closest whiskies from the database.
-- **Google search buttons**: one-click search for the whisky itself or its distillery.
-- **Browse & filter** the full collection (84 expressions) by name or distillery.
-
-## Stack
-
-| Layer    | Technology                          |
-|----------|-------------------------------------|
-| Backend  | Python 3.10+, FastAPI, NumPy        |
-| Frontend | Vanilla JS, Chart.js, Tailwind CSS  |
-| Data     | JSON extracted from original DBF    |
-
-## Quick start
+## Run
 
 ```bash
-# Clone
-git clone https://github.com/csviragh/WhiskyAnalytics.git
-cd WhiskyAnalytics
-
-# Install dependencies
-python -m venv .venv
-source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-
-# Run
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+npm install
+npm start
 ```
 
-Open http://localhost:8000
+Open http://127.0.0.1:5173/WhiskyAnalytics/
 
-API docs (Swagger): http://localhost:8000/docs
+The dev server uses the same `/WhiskyAnalytics/` base as the published site, so asset paths match production. `npm run build` writes the static site to `dist/`. `npm run preview` serves that build at http://127.0.0.1:4173/WhiskyAnalytics/.
 
-## Project layout
+## GitHub Pages
+
+The live site is https://csviragh.github.io/WhiskyAnalytics/
+
+`.github/workflows/pages.yml` builds the app and deploys it on pushes to `main`, and also on pushes to `cursor/cellar-dashboard-c0c9` when the repository allows a deploy from that branch.
+
+A repo admin turns this on once: **Settings → Pages → GitHub Actions** (Build and deployment → Source → GitHub Actions). The URL goes live after that setting is on and the workflow has run from `main`.
+
+## What’s on the page
+
+Four tabs:
+
+1. **Profile.** Pick a whisky and read its spider chart across 16 flavor axes. Click or drag a spoke, or edit the target fields, to describe a target profile. The five closest bottles update as the target changes. Distance is Euclidean and uses only the flavor axes that are still on. Clear an axis with its × control, or click its target point, and that flavor becomes “any”: it drops out of the distance. All 16 start on. Choosing a match loads that bottle onto the chart and leaves the target in place.
+2. **Score.** Choose any of the 16 flavors, plus alcohol, price, and age. Each selected attribute is drawn against score in its own panel. Hover or click a point for the bottle’s name.
+3. **Distribution.** Histograms for price, alcohol, and each flavor. Flavor charts keep every score from 1 to 5, including empty scores.
+4. **Maturation.** Short notes on cask types. A barrel opens the whiskies in this collection whose names match that story, plus the sheet’s scores. This is background, not a claim that a score proves a cask.
+
+## Data
+
+`src/data/whiskies.json` is the bundled sheet. Source decimals used a comma (`4,5` is 4.5, `0,24` is 0.24). Names are unchanged, including accents and the spellings Laphoraig, Glenfarclay, and Ardnamurcan.
+
+Flavor axes, in order, scored 1–5: Sulphuric, Woody, Smoky, Spicy, Herbal, Winey, Nutty, Malty, Caramel, Floral, Grassy, Astringent, Leather, Fruity, Honey, Peaty. The sheet also has alcohol, price, normalized price, score, and age.
+
+Age is the number stored in the sheet. Many bottles whose names state no age are stored as 3. The maturation tab says so.
+
+Normalized price is shown on the profile. It is not used for similarity, the score charts, or the distributions.
+
+## Layout
 
 ```
-WhiskyAnalytics/
-├── app/
-│   ├── main.py           # FastAPI application & matching logic
-│   └── data/
-│       └── whiskies.json # 84 whisky records + inferred distilleries
-├── static/
-│   ├── index.html
-│   └── app.js
-├── requirements.txt
-└── README.md
+index.html
+.github/workflows/pages.yml
+src/main.js
+src/profile.js
+src/score.js
+src/distribution.js
+src/maturation.js
+src/data/whiskies.json
 ```
-
-## API overview
-
-| Endpoint              | Method | Description                                      |
-|-----------------------|--------|--------------------------------------------------|
-| `/api/whiskies`       | GET    | List / filter whiskies                           |
-| `/api/whiskies/{id}`  | GET    | Single whisky detail                             |
-| `/api/nearest`        | POST   | Body: `{ profile, selected?, top_k? }` → top-k  |
-| `/api/flavors`        | GET    | Ordered list of flavour attribute names          |
-| `/api/health`         | GET    | Health check                                     |
-
-### Example nearest request
-
-```json
-{
-  "profile": {
-    "SMOKY": 5,
-    "PEATY": 4,
-    "FRUITY": 2,
-    "HONEY": 3
-  },
-  "selected": ["SMOKY", "PEATY", "FRUITY", "HONEY"],
-  "top_k": 5
-}
-```
-
-Only the attributes listed in `selected` (or present in `profile` when `selected` is omitted) participate in the distance calculation.
-
-## Data notes
-
-- Source: original `whiskies.dbf` (84 records).
-- Flavour scores are integers in the range 1–5 (some attributes never reach the theoretical maximum in this dataset).
-- Distillery names are inferred from the expression name with a small set of manual corrections.
-- Price is stored as a numeric value (currency assumed GBP based on original data).
-
-## Licence
-
-Private repository – all rights reserved.
