@@ -258,6 +258,54 @@ p { margin: 0 0 10px; }
   touch-action: none;
   user-select: none;
 }
+.compare-wrap {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 148px);
+  min-height: 520px;
+  padding: 12px;
+  gap: 8px;
+}
+.compare-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+}
+.compare-toolbar button {
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 5px 10px;
+}
+.compare-toolbar button:hover { border-color: var(--copper-bright); }
+.compare-toolbar p { margin: 0; }
+.compare-pair {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.compare-pane {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto minmax(88px, 24%);
+  gap: 6px;
+}
+.compare-head h2 { font-size: 20px; line-height: 1.15; margin: 0; }
+.compare-meta { margin: 2px 0 0; color: var(--foam-dim); font-size: 14px; }
+.compare-chart {
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.compare-radar .axis-label {
+  pointer-events: none;
+  cursor: default;
+}
 
 .ring { fill: none; stroke: rgba(244, 231, 212, 0.2); stroke-width: 1.4; }
 .spoke { stroke: rgba(244, 231, 212, 0.28); stroke-width: 1.5; pointer-events: none; }
@@ -542,6 +590,12 @@ p { margin: 0 0 10px; }
   border-radius: 99px;
 }
 
+@media (max-width: 860px) {
+  .compare-wrap { height: auto; min-height: 0; }
+  .compare-pair { grid-template-columns: 1fr; }
+  .compare-pane { grid-template-rows: auto 460px auto 180px; }
+}
+
 @media (max-width: 1100px) {
   .app { height: auto; min-height: 100%; }
   #app { height: auto; }
@@ -558,6 +612,9 @@ p { margin: 0 0 10px; }
   .profile { height: auto; min-height: 0; }
   .stage { overflow: visible; }
   .radar { width: min(100%, 520px); height: auto; flex: none; }
+  .compare-wrap { display: flex; }
+  .compare-radar { width: min(100%, 520px); height: auto; }
+  .compare-chart { min-height: 380px; }
   .picker { overflow: visible; }
   .gauges { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .scatter-grid { grid-template-columns: 1fr; }

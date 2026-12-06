@@ -114,6 +114,51 @@ export function mainRadarSvg({ bottle, target, active, flavors, name }) {
   </svg>`;
 }
 
+export function bottleRadarSvg({ id, bottle, flavors, name }) {
+  const g = MAIN;
+  const rings = [1, 2, 3, 4, 5]
+    .map((value) => `<circle class="ring" cx="${g.cx}" cy="${g.cy}" r="${(g.r * value) / 5}"></circle>`)
+    .join('');
+  const ringLabels = [1, 2, 3, 4, 5]
+    .map((value) => {
+      const radius = (g.r * value) / 5;
+      const angle = -Math.PI / 2 + 0.16;
+      const x = g.cx + Math.cos(angle) * radius;
+      const y = g.cy + Math.sin(angle) * radius;
+      return `<text class="ring-label" x="${x.toFixed(1)}" y="${y.toFixed(1)}">${value}</text>`;
+    })
+    .join('');
+  const spokes = flavors
+    .map((_, index) => {
+      const [x, y] = coords(index, 5, g);
+      return `<line class="spoke" x1="${g.cx}" y1="${g.cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}"></line>`;
+    })
+    .join('');
+  const labels = flavors
+    .map((flavor, index) => {
+      const angle = angleAt(index);
+      const x = g.cx + Math.cos(angle) * g.labelR;
+      const y = g.cy + Math.sin(angle) * g.labelR;
+      return `<text class="axis-label" x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${textAnchor(angle)}" dominant-baseline="middle">${flavor}</text>`;
+    })
+    .join('');
+  return `<svg id="${id}" class="radar compare-radar" viewBox="0 0 ${g.size} ${g.size}" role="img" aria-label="Flavor spider for ${name}" data-bottle="${bottle.join(',')}">
+    <title>Flavor spider for ${name}</title>
+    ${rings}
+    ${spokes}
+    <polygon class="poly-bottle" points="${pointsAttr(bottle, g)}" data-values="${bottle.join(',')}"></polygon>
+    ${ringLabels}
+    ${labels}
+  </svg>`;
+}
+
+export function applyBottleRadar(svg, bottle) {
+  const poly = svg.querySelector('.poly-bottle');
+  poly.setAttribute('points', pointsAttr(bottle, MAIN));
+  poly.dataset.values = bottle.join(',');
+  svg.dataset.bottle = bottle.join(',');
+}
+
 export function miniRadarSvg(bottle, target, active) {
   const geom = { cx: 48, cy: 48, r: 40 };
   const rings = [1, 3, 5]

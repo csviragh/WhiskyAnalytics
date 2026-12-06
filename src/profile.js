@@ -2,7 +2,7 @@ import { FLAVORS, whiskies } from './data.js';
 import { esc, fmt, fmtDelta, fmtDist, fmtFixed } from './format.js';
 import { closestWhiskies, flavorDeltas } from './match.js';
 import { applyRadar, mainRadarSvg, miniRadarSvg, valueOnAxis } from './radar.js';
-import { clearTargetAxis, selectWhisky, setParkedTarget, setTargetAll, setTargetAxis, toggleTargetAxis, state } from './state.js';
+import { clearTargetAxis, selectWhisky, setParkedTarget, setProfileMode, setTargetAll, setTargetAxis, toggleTargetAxis, state } from './state.js';
 
 function axisOn(index) {
   return state.targetOn[index] !== false;
@@ -99,6 +99,7 @@ export function profileView() {
             <span class="key target-key">Your target</span>
             <button type="button" id="btn-copy">Set target from this bottle</button>
             <button type="button" id="btn-reset">Reset target to 3</button>
+            <button type="button" id="btn-compare">Compare two bottles</button>
           </div>
           <p id="drag-readout" class="quiet">Click or drag a spoke. The target starts at 3 on every axis. Click that point again, or ×, to ignore a flavor. Any means that axis does not affect the match.</p>
           <div class="radar-slot">
@@ -233,6 +234,8 @@ export function bindProfile() {
     setTargetAll(FLAVORS.map(() => 3));
     if (readout) readout.textContent = 'Target reset to 3 on every axis. All 16 count.';
   });
+
+  document.getElementById('btn-compare').addEventListener('click', () => setProfileMode('compare'));
 
   document.getElementById('btn-copy').addEventListener('click', () => {
     setTargetAll(whiskies[state.selected].flavors);
