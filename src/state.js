@@ -1,4 +1,4 @@
-import { FLAVORS } from './data.js';
+import { FLAVORS, whiskies } from './data.js';
 import { clampTarget } from './format.js';
 
 export const TABS = [
@@ -15,6 +15,9 @@ export const state = {
   selected: 0,
   target: FLAVORS.map(() => 3),
   targetOn: FLAVORS.map(() => true),
+  profileMode: 'match',
+  compareA: 0,
+  compareB: 1,
   scoreAttrs: ['Peaty'],
   distAttr: 'Price',
   barrel: 'ex-bourbon',
@@ -47,6 +50,21 @@ export function setTab(tab) {
     state.tab = tab;
     notify('tab');
   }
+}
+
+export function setProfileMode(mode) {
+  if (mode !== 'match' && mode !== 'compare') return;
+  if (state.profileMode === mode) return;
+  state.profileMode = mode;
+  notify('profile-mode');
+}
+
+export function setCompareBottle(side, index) {
+  const key = side === 'b' ? 'compareB' : 'compareA';
+  if (!Number.isInteger(index) || index < 0 || index >= whiskies.length) return;
+  if (state[key] === index) return;
+  state[key] = index;
+  notify('compare');
 }
 
 export function selectWhisky(index) {

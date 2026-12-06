@@ -1,5 +1,6 @@
 import './style.css';
 import { whiskies } from './data.js';
+import { bindCompare, compareView, updateCompareSide } from './compare.js';
 import { bindDistribution, distributionView } from './distribution.js';
 import { bindMaturation, maturationView } from './maturation.js';
 import { bindProfile, profileView, updateSelectionView, updateTargetView } from './profile.js';
@@ -27,6 +28,7 @@ function viewHtml() {
   if (state.tab === 'score') return scoreView();
   if (state.tab === 'distribution') return distributionView();
   if (state.tab === 'maturation') return maturationView();
+  if (state.profileMode === 'compare') return compareView();
   return profileView();
 }
 
@@ -65,7 +67,10 @@ function paint() {
     if (!button) return;
     setTab(button.dataset.tab);
   });
-  if (state.tab === 'profile') bindProfile();
+  if (state.tab === 'profile') {
+    if (state.profileMode === 'compare') bindCompare();
+    else bindProfile();
+  }
   if (state.tab === 'score') bindScore();
   if (state.tab === 'distribution') bindDistribution();
   if (state.tab === 'maturation') bindMaturation();
@@ -80,6 +85,15 @@ function scheduleTarget() {
 }
 
 setListener((reason) => {
+  if (reason === 'profile-mode') {
+    paint();
+    return;
+  }
+  if (reason === 'compare' && state.tab === 'profile' && state.profileMode === 'compare') {
+    updateCompareSide('a');
+    updateCompareSide('b');
+    return;
+  }
   const radar = document.getElementById('radar');
   if (reason === 'target' && radar && state.tab === 'profile') {
     scheduleTarget();
